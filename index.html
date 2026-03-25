@@ -2,793 +2,267 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Bot Delivery — BERSERKER</title>
-<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Control de Entregas Pro</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
 <style>
   :root {
-    --bg: #0a0a0a;
-    --surface: #111111;
-    --border: #1e1e1e;
-    --accent: #00ff88;
-    --accent2: #00cc6a;
-    --warn: #ff6b35;
-    --text: #f0f0f0;
-    --muted: #555;
-    --wa-green: #25D366;
+    --bg: #0d0f14; --surface: #161a23; --surface2: #1e2330; --border: #2a3145;
+    --accent: #f0c040; --accent2: #3b82f6; --green: #22c55e; --red: #ef4444;
+    --orange: #f97316; --text: #e8ecf4; --muted: #6b7a99; --card-r: 16px;
   }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; min-height: 100vh; padding-bottom: 100px; }
+  
+  .header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 18px 20px 14px; position: sticky; top: 0; z-index: 100; }
+  .header-top { display: flex; justify-content: space-between; align-items: center; }
+  .header-btns { display: flex; gap: 8px; }
+  
+  .btn-sync { background: var(--surface2); color: var(--accent2); border: 1px solid rgba(59,130,246,0.3); border-radius: 10px; padding: 8px 12px; font-family: 'Syne', sans-serif; font-weight: 700; font-size: 13px; cursor: pointer; transition: 0.2s; }
+  .btn-sync.syncing { opacity: 0.5; animation: pulse 1s infinite; }
+  @keyframes pulse { 0% { opacity: 0.5; } 50% { opacity: 1; } 100% { opacity: 0.5; } }
 
-  * { margin: 0; padding: 0; box-sizing: border-box; }
+  .btn-add-top { background: var(--accent); color: #000; border: none; border-radius: 10px; padding: 8px 14px; font-family: 'Syne', sans-serif; font-weight: 700; font-size: 13px; cursor: pointer; }
 
-  body {
-    background: var(--bg);
-    color: var(--text);
-    font-family: 'Syne', sans-serif;
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding: 24px 16px;
-    position: relative;
-    overflow-x: hidden;
-  }
+  .resumen { padding: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .resumen-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--card-r); padding: 14px; position: relative; overflow: hidden; }
+  .resumen-card::before { content:''; position:absolute; top:0; left:0; right:0; height:3px; }
+  .resumen-card.total::before { background: var(--accent); }
+  .resumen-card.entregado::before { background: var(--green); }
+  .resumen-card .label { font-size:10px; color:var(--muted); text-transform:uppercase; font-weight:500; }
+  .resumen-card .monto { font-family:'Syne',sans-serif; font-size:20px; font-weight:800; margin-top:5px; }
 
-  body::before {
-    content: '';
-    position: fixed;
-    top: -200px; right: -200px;
-    width: 500px; height: 500px;
-    background: radial-gradient(circle, rgba(0,255,136,0.06) 0%, transparent 70%);
-    pointer-events: none;
-  }
+  .filtros { padding: 0 16px 14px; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+  .filtro-btn { background: var(--surface); border: 1px solid var(--border); color: var(--muted); border-radius: 20px; padding: 6px 14px; font-size: 12px; white-space: nowrap; cursor: pointer; }
+  .filtro-btn.active { background:var(--accent); border-color:var(--accent); color:#000; font-weight:600; }
 
-  .header {
-    width: 100%;
-    max-width: 720px;
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    margin-bottom: 32px;
-  }
+  .lista { padding: 0 16px; display: flex; flex-direction: column; gap: 10px; }
+  .envio-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--card-r); overflow: hidden; border-left: 4px solid var(--muted); }
+  .envio-card.entregado { border-left-color: var(--green); }
+  .envio-card.cancelado { border-left-color: var(--red); opacity: 0.8; }
+  
+  .envio-header { padding: 14px; display: flex; justify-content: space-between; }
+  .envio-nombre { font-family:'Syne',sans-serif; font-weight:700; font-size:16px; }
+  .envio-ciudad { font-size:12px; color:var(--muted); }
 
-  .logo {
-    width: 44px; height: 44px;
-    background: var(--accent);
-    border-radius: 10px;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 20px;
-    flex-shrink: 0;
-  }
+  .envio-montos { padding: 0 14px 14px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .monto-field label { font-size:9px; color:var(--muted); text-transform:uppercase; display:block; margin-bottom:2px; }
+  .monto-field input { background:var(--surface2); border:1px solid var(--border); border-radius:6px; color:var(--text); width:100%; padding:6px; font-weight:700; outline:none; }
+  
+  .estado-ciclo { display: flex; gap: 5px; padding: 0 14px 10px; }
+  .ciclo-btn { flex:1; padding: 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface2); color: var(--muted); font-size: 14px; cursor: pointer; }
+  .ciclo-btn.active-pendiente { background: rgba(107,122,153,0.2); color: #fff; border-color: var(--muted); }
+  .ciclo-btn.active-entregado { background: rgba(34,197,94,0.2); color: var(--green); border-color: var(--green); }
+  .ciclo-btn.active-cancelado { background: rgba(239,68,68,0.2); color: var(--red); border-color: var(--red); }
 
-  .header-text h1 {
-    font-size: 1.25rem;
-    font-weight: 800;
-    letter-spacing: -0.5px;
-    line-height: 1;
-  }
-
-  .header-text span {
-    font-size: 0.72rem;
-    color: var(--muted);
-    font-family: 'Space Mono', monospace;
-    letter-spacing: 0.5px;
-  }
-
-  .badge {
-    margin-left: auto;
-    background: rgba(0,255,136,0.1);
-    border: 1px solid rgba(0,255,136,0.25);
-    color: var(--accent);
-    font-family: 'Space Mono', monospace;
-    font-size: 0.65rem;
-    padding: 4px 10px;
-    border-radius: 20px;
-    letter-spacing: 1px;
-  }
-
-  .container {
-    width: 100%;
-    max-width: 720px;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-  }
-
-  .card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    overflow: hidden;
-  }
-
-  .card-header {
-    padding: 14px 18px;
-    border-bottom: 1px solid var(--border);
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-size: 0.78rem;
-    font-family: 'Space Mono', monospace;
-    color: var(--muted);
-    letter-spacing: 0.5px;
-  }
-
-  .card-header .dot {
-    width: 8px; height: 8px;
-    border-radius: 50%;
-    background: var(--accent);
-    box-shadow: 0 0 6px var(--accent);
-    flex-shrink: 0;
-  }
-
-  textarea {
-    width: 100%;
-    background: transparent;
-    border: none;
-    outline: none;
-    color: var(--text);
-    font-family: 'Space Mono', monospace;
-    font-size: 0.82rem;
-    line-height: 1.7;
-    padding: 18px;
-    resize: none;
-    min-height: 150px;
-  }
-
-  textarea::placeholder { color: var(--muted); }
-
-  .examples {
-    padding: 0 18px 14px;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  .example-chip {
-    background: rgba(255,255,255,0.04);
-    border: 1px solid var(--border);
-    color: var(--muted);
-    font-size: 0.7rem;
-    font-family: 'Space Mono', monospace;
-    padding: 5px 10px;
-    border-radius: 6px;
-    cursor: pointer;
-    transition: all 0.15s;
-  }
-
-  .example-chip:hover {
-    border-color: var(--accent);
-    color: var(--accent);
-    background: rgba(0,255,136,0.06);
-  }
-
-  /* Template selector */
-  .template-row {
-    padding: 14px 18px;
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .tmpl-btn {
-    background: rgba(255,255,255,0.04);
-    border: 1px solid var(--border);
-    color: #aaa;
-    font-family: 'Space Mono', monospace;
-    font-size: 0.68rem;
-    padding: 6px 12px;
-    border-radius: 6px;
-    cursor: pointer;
-    transition: all 0.15s;
-    letter-spacing: 0.3px;
-  }
-
-  .tmpl-btn.active, .tmpl-btn:hover {
-    border-color: var(--accent);
-    color: var(--accent);
-    background: rgba(0,255,136,0.08);
-  }
-
-  .btn-primary {
-    width: 100%;
-    background: var(--accent);
-    color: #000;
-    border: none;
-    padding: 16px;
-    font-family: 'Syne', sans-serif;
-    font-size: 0.95rem;
-    font-weight: 800;
-    letter-spacing: 0.5px;
-    border-radius: 10px;
-    cursor: pointer;
-    transition: all 0.15s;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    position: relative;
-    overflow: hidden;
-  }
-
-  .btn-primary:hover { background: var(--accent2); transform: translateY(-1px); }
-  .btn-primary:active { transform: translateY(0); }
-  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
-
-  .spinner {
-    width: 18px; height: 18px;
-    border: 2px solid rgba(0,0,0,0.3);
-    border-top-color: #000;
-    border-radius: 50%;
-    animation: spin 0.7s linear infinite;
-    display: none;
-  }
-
-  @keyframes spin { to { transform: rotate(360deg); } }
-
-  /* Output */
-  .output-section {
-    display: none;
-  }
-
-  .output-section.visible { display: flex; flex-direction: column; gap: 16px; }
-
-  .output-card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    overflow: hidden;
-    animation: slideUp 0.3s ease;
-  }
-
-  @keyframes slideUp {
-    from { opacity: 0; transform: translateY(12px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
-
-  .output-header {
-    padding: 12px 18px;
-    border-bottom: 1px solid var(--border);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .output-label {
-    font-family: 'Space Mono', monospace;
-    font-size: 0.7rem;
-    color: var(--muted);
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .output-label .status-dot {
-    width: 6px; height: 6px;
-    border-radius: 50%;
-    background: var(--accent);
-    box-shadow: 0 0 5px var(--accent);
-  }
-
-  .copy-btn {
-    background: rgba(37, 211, 102, 0.1);
-    border: 1px solid rgba(37, 211, 102, 0.3);
-    color: var(--wa-green);
-    font-family: 'Space Mono', monospace;
-    font-size: 0.68rem;
-    padding: 6px 12px;
-    border-radius: 6px;
-    cursor: pointer;
-    transition: all 0.15s;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .copy-btn:hover {
-    background: rgba(37, 211, 102, 0.2);
-    border-color: var(--wa-green);
-  }
-
-  .copy-btn.copied {
-    background: rgba(0,255,136,0.15);
-    border-color: var(--accent);
-    color: var(--accent);
-  }
-
-  .output-body {
-    padding: 20px 18px;
-    font-family: 'Space Mono', monospace;
-    font-size: 0.82rem;
-    line-height: 1.85;
-    color: #ddd;
-    white-space: pre-wrap;
-    word-break: break-word;
-  }
-
-  /* WhatsApp preview bubble */
-  .wa-preview {
-    background: #1a1a2e;
-    border: 1px solid #222;
-    border-radius: 14px;
-    overflow: hidden;
-  }
-
-  .wa-topbar {
-    background: #075E54;
-    padding: 10px 16px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-size: 0.8rem;
-  }
-
-  .wa-avatar {
-    width: 32px; height: 32px;
-    background: var(--wa-green);
-    border-radius: 50%;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 14px;
-  }
-
-  .wa-name { font-weight: 700; font-size: 0.85rem; }
-  .wa-sub { font-size: 0.65rem; color: rgba(255,255,255,0.6); }
-
-  .wa-chat {
-    background: #0b1b15;
-    padding: 16px;
-    min-height: 120px;
-    background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.02'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
-  }
-
-  .wa-bubble {
-    background: #1e3a2f;
-    border-radius: 0 10px 10px 10px;
-    padding: 10px 14px;
-    max-width: 85%;
-    font-family: 'Space Mono', monospace;
-    font-size: 0.75rem;
-    line-height: 1.8;
-    white-space: pre-wrap;
-    word-break: break-word;
-    color: #e8e8e8;
-    border-left: 3px solid var(--wa-green);
-    position: relative;
-  }
-
-  .wa-time {
-    text-align: right;
-    font-size: 0.6rem;
-    color: rgba(255,255,255,0.4);
-    margin-top: 4px;
-  }
-
-  .action-row {
-    display: flex;
-    gap: 10px;
-  }
-
-  .btn-secondary {
-    flex: 1;
-    background: transparent;
-    border: 1px solid var(--border);
-    color: var(--muted);
-    padding: 12px;
-    font-family: 'Syne', sans-serif;
-    font-size: 0.82rem;
-    font-weight: 700;
-    border-radius: 10px;
-    cursor: pointer;
-    transition: all 0.15s;
-  }
-
-  .btn-secondary:hover { border-color: #444; color: var(--text); }
-
-  .btn-wa {
-    flex: 1;
-    background: var(--wa-green);
-    border: none;
-    color: #fff;
-    padding: 12px;
-    font-family: 'Syne', sans-serif;
-    font-size: 0.82rem;
-    font-weight: 700;
-    border-radius: 10px;
-    cursor: pointer;
-    transition: all 0.15s;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    text-decoration: none;
-  }
-
-  .btn-wa:hover { background: #1ebe5d; }
-
-  /* Fields display */
-  .fields-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-    gap: 10px;
-    padding: 16px 18px;
-  }
-
-  .field-item {
-    background: rgba(255,255,255,0.03);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 10px 12px;
-  }
-
-  .field-key {
-    font-family: 'Space Mono', monospace;
-    font-size: 0.6rem;
-    color: var(--muted);
-    text-transform: uppercase;
-    letter-spacing: 1px;
-    margin-bottom: 4px;
-  }
-
-  .field-value {
-    font-size: 0.82rem;
-    font-weight: 700;
-    color: var(--text);
-  }
-
-  .field-item.highlight { border-color: rgba(0,255,136,0.2); }
-  .field-item.highlight .field-key { color: var(--accent); }
-
-  .error-box {
-    background: rgba(255,107,53,0.08);
-    border: 1px solid rgba(255,107,53,0.25);
-    border-radius: 10px;
-    padding: 14px 16px;
-    font-family: 'Space Mono', monospace;
-    font-size: 0.78rem;
-    color: var(--warn);
-    display: none;
-  }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--surface2); border: 1px solid var(--accent); padding: 10px 20px; border-radius: 10px; font-size: 13px; z-index: 1000; display: none; box-shadow: 0 5px 15px rgba(0,0,0,0.5); }
+  
+  .modal-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.8); z-index:200; align-items:flex-end; }
+  .modal-overlay.open { display:flex; }
+  .modal { background:var(--surface); width:100%; padding:20px; border-radius:20px 20px 0 0; border-top: 1px solid var(--border); }
 </style>
 </head>
 <body>
 
 <div class="header">
-  <div class="logo">📦</div>
-  <div class="header-text">
-    <h1>Bot Delivery</h1>
-    <span>BERSERKER.CO — ORDENADOR DE PEDIDOS</span>
+  <div class="header-top">
+    <div>
+      <h1 style="font-family:'Syne'; font-size:18px; color:var(--accent)">MIS ENTREGAS</h1>
+      <div style="font-size: 11px; color: var(--muted);" id="fechaDisplay"></div>
+    </div>
+    <div class="header-btns">
+      <button class="btn-sync" id="btnSync" onclick="cargarDesdeSheets(true)">🔄 Actualizar</button>
+      <button class="btn-add-top" onclick="abrirModal()">+ Nuevo</button>
+    </div>
   </div>
-  <div class="badge">IA ACTIVA</div>
 </div>
 
-<div class="container">
+<div id="toast" class="toast"></div>
 
-  <!-- Input Card -->
-  <div class="card">
-    <div class="card-header">
-      <div class="dot"></div>
-      DATOS DEL CLIENTE EN CRUDO
-    </div>
-    <textarea id="rawInput" placeholder="Pegá aquí todo tal como llegó por WhatsApp...
-
-Ej: juan perez cel 0981123456 quiere 2 barras led y una lampara solar, vive en san lorenzo calle mcal lopez 1234 casi bogado, paga contra entrega, total 450000"></textarea>
-
-    <div class="examples">
-      <span style="font-size:0.68rem; color:var(--muted); font-family:'Space Mono',monospace; align-self:center;">EJEMPLOS:</span>
-      <button class="example-chip" onclick="setExample(0)">Pedido básico</button>
-      <button class="example-chip" onclick="setExample(1)">Pedido complejo</button>
-      <button class="example-chip" onclick="setExample(2)">Solo nombre y dirección</button>
-    </div>
+<div class="resumen">
+  <div class="resumen-card total">
+    <div class="label">Total Pedidos</div>
+    <div class="monto" id="resTotal">₲ 0</div>
   </div>
-
-  <!-- Template selector -->
-  <div class="card">
-    <div class="card-header">
-      <div class="dot" style="background:#aaa; box-shadow:none;"></div>
-      FORMATO DE SALIDA
-    </div>
-    <div class="template-row">
-      <button class="tmpl-btn active" onclick="setTemplate(this, 'delivery')">🚴 Para Delivery</button>
-      <button class="tmpl-btn" onclick="setTemplate(this, 'interno')">📋 Registro Interno</button>
-      <button class="tmpl-btn" onclick="setTemplate(this, 'confirmacion')">✅ Confirmación Cliente</button>
-    </div>
+  <div class="resumen-card entregado">
+    <div class="label">Cobrado (Neto)</div>
+    <div class="monto" id="resRendir">₲ 0</div>
   </div>
+</div>
 
-  <!-- Process Button -->
-  <button class="btn-primary" id="processBtn" onclick="procesarPedido()">
-    <span id="btnIcon">⚡</span>
-    <span id="btnText">ORDENAR PEDIDO</span>
-    <div class="spinner" id="spinner"></div>
-  </button>
+<div class="filtros" id="filtros">
+  <button class="filtro-btn active" onclick="filtrar('todos', this)">Todos</button>
+</div>
 
-  <div class="error-box" id="errorBox"></div>
+<div id="lista" class="lista"></div>
 
-  <!-- Output Section -->
-  <div class="output-section" id="outputSection">
-
-    <!-- Datos extraídos -->
-    <div class="output-card">
-      <div class="output-header">
-        <div class="output-label"><div class="status-dot"></div>DATOS EXTRAÍDOS</div>
-      </div>
-      <div class="fields-grid" id="fieldsGrid"></div>
-    </div>
-
-    <!-- Mensaje formateado -->
-    <div class="output-card">
-      <div class="output-header">
-        <div class="output-label"><div class="status-dot"></div>MENSAJE PARA DELIVERY</div>
-        <button class="copy-btn" id="copyBtn" onclick="copiarMensaje()">
-          <span>📋</span> COPIAR
-        </button>
-      </div>
-      <div class="output-body" id="outputText"></div>
-    </div>
-
-    <!-- WhatsApp preview -->
-    <div class="wa-preview">
-      <div class="wa-topbar">
-        <div class="wa-avatar">🚴</div>
-        <div>
-          <div class="wa-name">Delivery</div>
-          <div class="wa-sub">en línea</div>
-        </div>
-      </div>
-      <div class="wa-chat">
-        <div class="wa-bubble" id="waBubble"></div>
-        <div class="wa-time" id="waTime"></div>
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <h2 style="margin-bottom:15px; font-family:'Syne'">Nuevo Envío</h2>
+    <div style="display:grid; gap:12px; margin-bottom:20px">
+      <input type="text" id="inNombre" placeholder="Nombre Cliente" style="width:100%; background:var(--surface2); border:1px solid var(--border); padding:12px; border-radius:10px; color:#fff;">
+      <input type="text" id="inCiudad" placeholder="Ciudad / Barrio" style="width:100%; background:var(--surface2); border:1px solid var(--border); padding:12px; border-radius:10px; color:#fff;">
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px">
+        <input type="number" id="inMonto" placeholder="Monto Pedido" style="width:100%; background:var(--surface2); border:1px solid var(--border); padding:12px; border-radius:10px; color:#fff;">
+        <input type="number" id="inFlete" placeholder="Flete" style="width:100%; background:var(--surface2); border:1px solid var(--border); padding:12px; border-radius:10px; color:#fff;">
       </div>
     </div>
-
-    <!-- Actions -->
-    <div class="action-row">
-      <button class="btn-secondary" onclick="limpiar()">🔄 Nuevo pedido</button>
-      <a class="btn-wa" id="waLink" href="#" target="_blank">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
-        ENVIAR A DELIVERY
-      </a>
-    </div>
-
+    <button style="width:100%; background:var(--accent); border:none; padding:15px; border-radius:10px; font-weight:800; margin-bottom:10px;" onclick="guardarNuevo()">Guardar en Planilla</button>
+    <button style="width:100%; background:none; border:1px solid var(--border); padding:10px; border-radius:10px; color:var(--muted)" onclick="cerrarModal()">Cancelar</button>
   </div>
-
 </div>
 
 <script>
-let currentTemplate = 'delivery';
-let formattedMessage = '';
+  const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwoYVc0I_Jv6cXAgvp3HTV3ZEixU9jEq3UQ9UUxA3tWDZ8jI0I3pH6Y5_2Ws37pI4oy/exec';
+  const SHEET_ID   = '1NLC-CqqtRxiC4FhPjgfNVaG3kPQZMAVY1-HTfitgo18';
+  
+  let envios = [];
+  let filtroActual = 'todos';
+  const hoyStr = new Date().toLocaleDateString('es-PY', { day:'2-digit', month:'2-digit', year:'numeric' });
+  document.getElementById('fechaDisplay').textContent = hoyStr;
 
-const examples = [
-  `juan perez cel 0981123456 quiere 2 barras led 60cm y 1 lampara solar, vive en san lorenzo calle mcal lopez 1234 casi bogado, paga contra entrega, referencia portón azul`,
-  `cliente: Maria Garcia / tel: 0991-654321 y 0982-111222 / pedido: 3x LED bar 120cm + 1x pressurizadora 2hp / dir: Luque, Av. Mcal. Estigarribia 456, frente al mercado central / entrega: mañana antes de mediodia / pago: transferencia ya realizada / nota: llamar antes de llegar`,
-  `roberto 0976543210 san bernardino lote 45 manzana 3 barrio los alamos cerca de la capilla`
-];
+  function mostrarToast(txt) {
+    const t = document.getElementById('toast');
+    t.textContent = txt; t.style.display = 'block';
+    setTimeout(() => t.style.display = 'none', 3000);
+  }
 
-function setExample(i) {
-  document.getElementById('rawInput').value = examples[i];
-}
+  // --- CARGA DESDE SHEETS MEJORADA ---
+  async function cargarDesdeSheets(feedback = false) {
+    const btn = document.getElementById('btnSync');
+    btn.classList.add('syncing');
+    try {
+      const resp = await fetch(`${SCRIPT_URL}?sheetId=${SHEET_ID}&nocache=${Date.now()}`);
+      const res = await resp.json();
+      
+      if (res.ok && Array.isArray(res.data)) {
+        // Filtramos por la fecha de hoy que viene del script
+        const datosHoy = res.data.filter(item => item.fecha === hoyStr);
+        
+        // Solo actualizamos si realmente hay datos en la nube para hoy
+        if (datosHoy.length > 0) {
+          envios = datosHoy;
+          render();
+          if (feedback) mostrarToast("✅ Datos sincronizados");
+        } else {
+          if (feedback) mostrarToast("📭 No hay datos nuevos en la nube");
+        }
+      }
+    } catch(e) {
+      mostrarToast("❌ Error al leer planilla");
+    } finally {
+      btn.classList.remove('syncing');
+    }
+  }
 
-function setTemplate(btn, tmpl) {
-  document.querySelectorAll('.tmpl-btn').forEach(b => b.classList.remove('active'));
-  btn.classList.add('active');
-  currentTemplate = tmpl;
-}
+  async function enviarASheets() {
+    const payload = encodeURIComponent(JSON.stringify(envios));
+    const url = `${SCRIPT_URL}?action=guardar_dia&sheetId=${SHEET_ID}&fecha=${hoyStr}&envios=${payload}&t=${Date.now()}`;
+    fetch(url, { method: 'GET', mode: 'no-cors' });
+    mostrarToast("☁️ Guardando...");
+  }
 
-function getSystemPrompt() {
-  const templates = {
-    delivery: `Eres un asistente para una empresa de delivery en Paraguay. 
-Recibirás datos de clientes en texto crudo y desordenado.
-Debes extraer y formatear TODA la información en un mensaje limpio para el repartidor.
+  function render() {
+    const container = document.getElementById('lista');
+    const filtrados = filtroActual === 'todos' ? envios : envios.filter(e => e.ciudad === filtroActual);
+    
+    let totalVendido = 0;
+    let totalRendir = 0;
 
-RESPONDE SOLO EN JSON con este formato exacto:
-{
-  "campos": {
-    "nombre": "...",
-    "telefono": "...",
-    "direccion": "...",
-    "referencia": "...",
-    "productos": "...",
-    "total": "...",
-    "pago": "...",
-    "nota": "..."
-  },
-  "mensaje": "el mensaje formateado listo para copiar"
-}
+    container.innerHTML = filtrados.map(e => {
+      totalVendido += (Number(e.montoBase) + Number(e.extras || 0));
+      if (e.estado === 'entregado') {
+        totalRendir += (Number(e.montoBase) + Number(e.extras || 0) - Number(e.flete));
+      }
 
-Para el campo "mensaje" usa este formato de WhatsApp con emojis:
-📦 *NUEVO PEDIDO*
-━━━━━━━━━━━━━━
-👤 *Cliente:* [nombre]
-📱 *Cel:* [telefono]
-📍 *Dirección:* [dirección]
-🏠 *Referencia:* [referencia o "Sin referencia"]
-━━━━━━━━━━━━━━
-🛒 *Productos:*
-[lista de productos]
-━━━━━━━━━━━━━━
-💵 *Total:* [total o "A confirmar"]
-💳 *Pago:* [forma de pago]
-📝 *Nota:* [nota o "Ninguna"]
-━━━━━━━━━━━━━━
+      return `
+        <div class="envio-card ${e.estado}">
+          <div class="envio-header">
+            <div>
+              <div class="envio-nombre">${e.nombre}</div>
+              <div class="envio-ciudad">📍 ${e.ciudad}</div>
+            </div>
+            <button onclick="eliminar(${e.id})" style="background:none; border:none; color:var(--red); font-size:18px;">🗑</button>
+          </div>
+          <div class="estado-ciclo">
+            <button class="ciclo-btn ${e.estado==='pendiente'?'active-pendiente':''}" onclick="cambiarEstado(${e.id},'pendiente')">⏳</button>
+            <button class="ciclo-btn ${e.estado==='entregado'?'active-entregado':''}" onclick="cambiarEstado(${e.id},'entregado')">✅</button>
+            <button class="ciclo-btn ${e.estado==='cancelado'?'active-cancelado':''}" onclick="cambiarEstado(${e.id},'cancelado')">❌</button>
+          </div>
+          <div class="envio-montos">
+            <div class="monto-field"><label>Pedido</label><input type="number" value="${e.montoBase}" onchange="edit(${e.id},'montoBase',this.value)"></div>
+            <div class="monto-field"><label>Flete</label><input type="number" value="${e.flete}" onchange="edit(${e.id},'flete',this.value)"></div>
+            <div class="monto-field"><label>Total</label><div style="font-weight:800; font-size:14px; margin-top:5px">₲ ${(Number(e.montoBase) + Number(e.extras||0)).toLocaleString('es-PY')}</div></div>
+          </div>
+        </div>
+      `;
+    }).join('');
 
-Si un campo no está disponible, ponlo como "No especificado".
-Si hay números de productos, incúyelos en la lista.`,
+    document.getElementById('resTotal').textContent = '₲ ' + totalVendido.toLocaleString('es-PY');
+    document.getElementById('resRendir').textContent = '₲ ' + totalRendir.toLocaleString('es-PY');
+    actualizarFiltros();
+  }
 
-    interno: `Eres un asistente para una empresa en Paraguay.
-Recibirás datos de clientes en texto crudo y desordenado.
-Debes extraer y formatear la información para registro interno.
+  function cambiarEstado(id, estado) {
+    const e = envios.find(x => x.id === id);
+    if(e) { e.estado = estado; render(); enviarASheets(); }
+  }
 
-RESPONDE SOLO EN JSON con este formato exacto:
-{
-  "campos": {
-    "nombre": "...",
-    "telefono": "...",
-    "direccion": "...",
-    "referencia": "...",
-    "productos": "...",
-    "total": "...",
-    "pago": "...",
-    "nota": "..."
-  },
-  "mensaje": "el mensaje formateado"
-}
+  function edit(id, campo, valor) {
+    const e = envios.find(x => x.id === id);
+    if(e) { e[campo] = parseFloat(valor) || 0; render(); enviarASheets(); }
+  }
 
-Para el campo "mensaje" usa este formato:
-=== REGISTRO DE PEDIDO ===
-Fecha: [hoy]
-Cliente: [nombre]
-Teléfono: [tel]
-Dirección: [dir]
-Ref: [ref]
----
-Productos: [productos]
----
-Total: [total]
-Pago: [pago]
-Nota: [nota]
-=========================`,
+  function eliminar(id) {
+    if(confirm("¿Eliminar este envío?")) {
+      envios = envios.filter(x => x.id !== id);
+      render(); enviarASheets();
+    }
+  }
 
-    confirmacion: `Eres un asistente para una empresa en Paraguay.
-Recibirás datos de clientes en texto crudo y desordenado.
-Crea un mensaje de confirmación amigable para enviar AL CLIENTE.
+  function abrirModal() { document.getElementById('modalOverlay').classList.add('open'); }
+  function cerrarModal() { document.getElementById('modalOverlay').classList.remove('open'); }
 
-RESPONDE SOLO EN JSON con este formato exacto:
-{
-  "campos": {
-    "nombre": "...",
-    "telefono": "...",
-    "direccion": "...",
-    "referencia": "...",
-    "productos": "...",
-    "total": "...",
-    "pago": "...",
-    "nota": "..."
-  },
-  "mensaje": "el mensaje formateado"
-}
+  function guardarNuevo() {
+    const nombre = document.getElementById('inNombre').value;
+    const ciudad = document.getElementById('inCiudad').value;
+    if(!nombre || !ciudad) return alert("Completa nombre y ciudad");
 
-Para el campo "mensaje" usa este formato amigable:
-✅ ¡Hola [nombre]! Confirmamos tu pedido:
-
-[lista de productos con cantidades]
-
-📍 Entregamos en: [dirección]
-💵 Total: [total]
-💳 Pago: [pago]
-
-Nuestro repartidor se comunicará contigo pronto. ¡Gracias por elegirnos! 🙌`
-  };
-  return templates[currentTemplate];
-}
-
-async function procesarPedido() {
-  const raw = document.getElementById('rawInput').value.trim();
-  if (!raw) { showError('Pegá los datos del cliente primero.'); return; }
-
-  setLoading(true);
-  hideError();
-
-  try {
-    const response = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: 'claude-sonnet-4-20250514',
-        max_tokens: 1000,
-        system: getSystemPrompt(),
-        messages: [{ role: 'user', content: raw }]
-      })
+    envios.push({
+      id: Date.now(),
+      nombre, ciudad,
+      montoBase: parseFloat(document.getElementById('inMonto').value) || 0,
+      flete: parseFloat(document.getElementById('inFlete').value) || 0,
+      extras: 0,
+      estado: 'pendiente',
+      fecha: hoyStr
     });
-
-    const data = await response.json();
-
-    if (data.error) throw new Error(data.error.message);
-
-    const text = data.content.map(i => i.text || '').join('');
-    const clean = text.replace(/```json|```/g, '').trim();
-    const parsed = JSON.parse(clean);
-
-    mostrarResultado(parsed);
-  } catch (err) {
-    showError('Error al procesar: ' + err.message);
-  } finally {
-    setLoading(false);
-  }
-}
-
-function mostrarResultado(data) {
-  const section = document.getElementById('outputSection');
-  section.classList.add('visible');
-
-  // Campos extraídos
-  const grid = document.getElementById('fieldsGrid');
-  const iconos = { nombre:'👤', telefono:'📱', direccion:'📍', referencia:'🏠', productos:'🛒', total:'💵', pago:'💳', nota:'📝' };
-  const highlights = ['nombre','telefono','total'];
-
-  grid.innerHTML = '';
-  for (const [k, v] of Object.entries(data.campos)) {
-    if (!v || v === 'No especificado' || v === 'null') continue;
-    const div = document.createElement('div');
-    div.className = 'field-item' + (highlights.includes(k) ? ' highlight' : '');
-    div.innerHTML = `<div class="field-key">${iconos[k]||''} ${k}</div><div class="field-value">${v}</div>`;
-    grid.appendChild(div);
+    
+    document.getElementById('inNombre').value = '';
+    document.getElementById('inCiudad').value = '';
+    document.getElementById('inMonto').value = '';
+    document.getElementById('inFlete').value = '';
+    
+    cerrarModal(); render(); enviarASheets();
   }
 
-  // Mensaje
-  formattedMessage = data.mensaje;
-  document.getElementById('outputText').textContent = formattedMessage;
-  document.getElementById('waBubble').textContent = formattedMessage;
+  function actualizarFiltros() {
+    const ciudades = [...new Set(envios.map(e => e.ciudad))];
+    const f = document.getElementById('filtros');
+    let html = `<button class="filtro-btn ${filtroActual==='todos'?'active':''}" onclick="filtrar('todos', this)">Todos</button>`;
+    ciudades.forEach(c => {
+      html += `<button class="filtro-btn ${filtroActual===c?'active':''}" onclick="filtrar('${c}', this)">${c}</button>`;
+    });
+    f.innerHTML = html;
+  }
 
-  // Hora actual
-  const now = new Date();
-  document.getElementById('waTime').textContent = now.getHours().toString().padStart(2,'0') + ':' + now.getMinutes().toString().padStart(2,'0');
+  function filtrar(c, btn) {
+    filtroActual = c;
+    render();
+  }
 
-  // WhatsApp link
-  const waLink = document.getElementById('waLink');
-  waLink.href = 'https://wa.me/?text=' + encodeURIComponent(formattedMessage);
-
-  section.scrollIntoView({ behavior: 'smooth', block: 'start' });
-}
-
-function copiarMensaje() {
-  navigator.clipboard.writeText(formattedMessage).then(() => {
-    const btn = document.getElementById('copyBtn');
-    btn.innerHTML = '<span>✅</span> COPIADO';
-    btn.classList.add('copied');
-    setTimeout(() => {
-      btn.innerHTML = '<span>📋</span> COPIAR';
-      btn.classList.remove('copied');
-    }, 2000);
-  });
-}
-
-function limpiar() {
-  document.getElementById('rawInput').value = '';
-  document.getElementById('outputSection').classList.remove('visible');
-  document.getElementById('outputSection').style.display = '';
-  hideError();
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-}
-
-function setLoading(on) {
-  const btn = document.getElementById('processBtn');
-  const spinner = document.getElementById('spinner');
-  const icon = document.getElementById('btnIcon');
-  const text = document.getElementById('btnText');
-  btn.disabled = on;
-  spinner.style.display = on ? 'block' : 'none';
-  icon.style.display = on ? 'none' : 'inline';
-  text.textContent = on ? 'PROCESANDO...' : 'ORDENAR PEDIDO';
-}
-
-function showError(msg) {
-  const box = document.getElementById('errorBox');
-  box.textContent = '⚠️ ' + msg;
-  box.style.display = 'block';
-}
-
-function hideError() {
-  document.getElementById('errorBox').style.display = 'none';
-}
+  // Carga inicial
+  window.onload = () => cargarDesdeSheets(false);
 </script>
 </body>
 </html>
